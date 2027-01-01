@@ -2,11 +2,48 @@ import React, { useRef, useState } from 'react';
 import { Upload, X } from 'lucide-react';
 import type { LocalChannelProfile } from '../../core/channel';
 import type { Lang, VideoCategory } from '../../core/types';
-import { auth, uploadVideoToStorage } from '../../lib/firebase';
+import { auth, uploadVideoThumbnailToStorage, uploadVideoToStorage } from '../../lib/firebase';
 
-import thumbAcousticSession from '../../assets/images/thumb_acoustic_session_1798625776918.jpg';
-
-const DEFAULT_STUDIO_THUMBNAIL = thumbAcousticSession;
+async function createVideoThumbnail(file: File): Promise<Blob | null> {
+  const objectUrl = URL.createObjectURL(file);
+  const media = document.createElement('video');
+  media.muted = true;
+  media.playsInline = true;
+  media.preload = 'metadata';
+  try {
+    await new Promise<void>((resolve, reject) => {
+      media.onloadedmetadata = () => resolve();
+      media.onerror = () => reject(new Error('Video preview unavailable'));
+      media.src = objectUrl;
+    });
+    const targetTime = Math.min(1, Math.max(0, media.duration / 3));
+    if (targetTime > 0) {
+      await new Promise<void>((resolve, reject) => {
+        media.onseeked = () => resolve();
+        media.onerror = () => reject(new Error('Video frame unavailable'));
+        media.currentTime = targetTime;
+      });
+    }
+    const width = media.videoWidth || 1280;
+    const height = media.videoHeight || 720;
+    const canvas = document.createElement('canvas');
+    canvas.width = 1280;
+    canvas.height = 720;
+    const context = canvas.getContext('2d');
+    if (!context || !media.videoWidth || !media.videoHeight) return null;
+    const scale = Math.max(canvas.width / width, canvas.height / height);
+    const drawWidth = width * scale;
+    const drawHeight = height * scale;
+    context.drawImage(media, (canvas.width - drawWidth) / 2, (canvas.height - drawHeight) / 2, drawWidth, drawHeight);
+    return await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.86));
+  } catch {
+    return null;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+    media.removeAttribute('src');
+    media.load();
+  }
+}
 
 interface StudioUploadModalProps {
   lang: Lang;
@@ -92,6 +129,15 @@ export const StudioUploadModal: React.FC<StudioUploadModalProps> = ({
       if (!auth.currentUser) throw new Error('Sign in with Google to upload videos permanently.');
       setNotice(lang === 'bn' ? 'ভিডিও নিরাপদ স্টোরেজে আপলোড হচ্ছে…' : 'Uploading video to secure storage…');
       const permanentStreamUrl = await uploadVideoToStorage(selectedFile, auth.currentUser.uid, setUploadProgress);
+      let thumbnailUrl = '';
+      const thumbnailBlob = await createVideoThumbnail(selectedFile);
+      if (thumbnailBlob) {
+        try {
+          thumbnailUrl = await uploadVideoThumbnailToStorage(thumbnailBlob, auth.currentUser.uid);
+        } catch (thumbnailError) {
+          console.warn('NEXORA thumbnail upload skipped; using the branded fallback.', thumbnailError);
+        }
+      }
       await onPublishVideo({
         title: title.trim(),
         titleBn: title.trim(),
@@ -100,7 +146,7 @@ export const StudioUploadModal: React.FC<StudioUploadModalProps> = ({
         category,
         priceBdt: 0,
         durationSec: Math.max(30, Number(durationSec) || 240),
-        thumbnailUrl: DEFAULT_STUDIO_THUMBNAIL,
+        thumbnailUrl,
         streamUrl: permanentStreamUrl,
       });
       onClose();

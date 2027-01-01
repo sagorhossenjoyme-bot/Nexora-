@@ -1,7 +1,7 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, reauthenticateWithPopup, signInWithPopup, signOut } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
-import { getDownloadURL, getStorage, ref as storageRef, uploadBytesResumable } from 'firebase/storage';
+import { getDownloadURL, getStorage, ref as storageRef, uploadBytes, uploadBytesResumable } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
@@ -61,6 +61,21 @@ export async function uploadVideoToStorage(
     );
   });
 }
+export async function uploadVideoThumbnailToStorage(blob: Blob, uid: string): Promise<string> {
+  if (!uid || auth.currentUser?.uid !== uid) {
+    throw new Error('Sign in with your Google account before uploading a thumbnail.');
+  }
+  if (blob.type !== 'image/jpeg' || blob.size <= 0 || blob.size > 2 * 1024 * 1024) {
+    throw new Error('Generated thumbnail must be a JPEG no larger than 2 MB.');
+  }
+  const objectRef = storageRef(storage, `users/${uid}/thumbnails/${Date.now()}.jpg`);
+  await uploadBytes(objectRef, blob, {
+    contentType: 'image/jpeg',
+    customMetadata: { ownerUid: uid, generatedBy: 'nexora-video-upload' },
+  });
+  return await getDownloadURL(objectRef);
+}
+
 export const googleAuthProvider = new GoogleAuthProvider();
 googleAuthProvider.setCustomParameters({ prompt: 'select_account' });
 

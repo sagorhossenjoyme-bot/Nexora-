@@ -138,7 +138,7 @@ export const PublicAccountView: React.FC<PublicAccountViewProps> = ({
                   className="w-full py-2.5 text-xs font-semibold bg-[#0F1E36] text-white rounded-lg hover:bg-[#19335A] flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <LogIn className="w-3.5 h-3.5" />
-                  {lang === 'bn' ? 'Google দিয়ে সাইন ইন' : 'Sign in with Google'}
+                  {lang === 'bn' ? 'Google / YouTube দিয়ে সাইন ইন' : 'Sign in with Google / YouTube'}
                 </button>
               </div>
             )}

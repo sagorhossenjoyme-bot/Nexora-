@@ -18,5 +18,17 @@ service firebase.storage {
       // owner-only delete workflow that removes both metadata and the object.
       allow delete: if false;
     }
+
+    match /users/{userId}/thumbnails/{fileName} {
+      // Generated video-frame thumbnails are public with the published video.
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 2 * 1024 * 1024
+        && request.resource.contentType == 'image/jpeg';
+      allow delete: if false;
+    }
   }
 }

@@ -1,0 +1,22 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /users/{userId}/videos/{fileName} {
+      // NEXORA videos are currently public/free content.
+      allow read: if true;
+
+      // Only the signed-in owner can upload their own video files.
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 500 * 1024 * 1024
+        && request.resource.contentType.matches('video/(mp4|quicktime|webm)');
+
+      // Deletion is intentionally not enabled until the app has a verified
+      // owner-only delete workflow that removes both metadata and the object.
+      allow delete: if false;
+    }
+  }
+}

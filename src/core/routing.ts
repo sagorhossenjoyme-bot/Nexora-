@@ -72,17 +72,17 @@ const STUDIO_SECTION_PATHS: Record<string, StudioSectionKey> = {
 };
 
 const CEO_SECTION_PATHS: Record<string, CeoSectionKey> = {
-  '/ceo': 'overview',
-  '/ceo/overview': 'overview',
-  '/ceo/users': 'users',
-  '/ceo/creators': 'creators',
-  '/ceo/revenue': 'revenue',
-  '/ceo/payments': 'payments',
-  '/ceo/copyright': 'copyright',
-  '/ceo/complaints': 'complaints',
-  '/ceo/audit': 'audit',
-  '/ceo/admins': 'admins',
-  '/ceo/settings': 'settings',
+  '/ce': 'overview',
+  '/ce/overview': 'overview',
+  '/ce/users': 'users',
+  '/ce/creators': 'creators',
+  '/ce/revenue': 'revenue',
+  '/ce/payments': 'payments',
+  '/ce/copyright': 'copyright',
+  '/ce/complaints': 'complaints',
+  '/ce/audit': 'audit',
+  '/ce/admins': 'admins',
+  '/ce/settings': 'settings',
 };
 
 export function normalizePathname(rawPath: string): string {
@@ -94,7 +94,7 @@ export function normalizePathname(rawPath: string): string {
 
 export function isCeoPath(rawPath: string): boolean {
   const normalized = normalizePathname(rawPath);
-  return normalized === '/ceo' || normalized.startsWith('/ceo/');
+  return normalized === '/ce' || normalized.startsWith('/ce/');
 }
 
 export function isStudioPath(rawPath: string): boolean {
@@ -123,7 +123,7 @@ export function parseAppRoute(rawPath: string): ParsedAppRoute {
     return {
       surface: 'ceo',
       ceoSection: section,
-      normalizedPath: section === 'overview' ? '/ceo' : `/ceo/${section}`,
+      normalizedPath: section === 'overview' ? '/ce' : `/ce/${section}`,
     };
   }
 
@@ -215,12 +215,12 @@ export function getStudioPath(section: StudioSectionKey = 'dashboard'): string {
 }
 
 export function getCeoPath(section: CeoSectionKey): string {
-  return section === 'overview' ? '/ceo' : `/ceo/${section}`;
+  return section === 'overview' ? '/ce' : `/ce/${section}`;
 }
 
 export function isPublicNavRouteAllowed(pathOrKey: string): boolean {
   const lower = pathOrKey.trim().toLowerCase();
-  if (lower === 'ceo' || lower === 'admin' || isCeoPath(lower)) {
+  if (lower === 'ce' || lower === 'ceo' || lower === 'admin' || isCeoPath(lower)) {
     return false;
   }
   return true;

@@ -52,3 +52,19 @@
   .nexora-glow { transition: none; }
   .nexora-glow:hover:not(:disabled), .nexora-glow:active:not(:disabled) { transform: none; }
 }
+
+
+/* Consistent premium gold glow across all active NEXORA buttons. */
+button:not(:disabled) {
+  box-shadow: 0 0 0 1px rgba(200, 159, 69, 0.22), 0 0 10px rgba(200, 159, 69, 0.12);
+  transition: box-shadow 180ms ease, transform 180ms ease, filter 180ms ease;
+}
+button:not(:disabled):hover {
+  box-shadow: 0 0 0 1px rgba(223, 185, 103, 0.72), 0 0 9px rgba(200, 159, 69, 0.34), 0 0 22px rgba(200, 159, 69, 0.18);
+  filter: brightness(1.04);
+}
+button:not(:disabled):focus-visible {
+  outline: 2px solid #C89F45;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) { button:not(:disabled) { transition: none; } }

@@ -1,12 +1,66 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, reauthenticateWithPopup, signInWithPopup, signOut } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import { getDownloadURL, getStorage, ref as storageRef, uploadBytesResumable } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
+export const storage = getStorage(app, firebaseConfig.storageBucket);
+
+export async function uploadVideoToStorage(
+  file: File,
+  uid: string,
+  onProgress: (percent: number) => void = () => {},
+): Promise<string> {
+  if (!uid || auth.currentUser?.uid !== uid) {
+    throw new Error('Sign in with your Google account before uploading a video.');
+  }
+  const extension = file.name.split('.').pop()?.toLowerCase() || '';
+  const allowed = ['mp4', 'mov', 'webm'];
+  if (!allowed.includes(extension)) {
+    throw new Error('Choose an MP4, MOV, or WebM video.');
+  }
+  if (file.size <= 0 || file.size > 500 * 1024 * 1024) {
+    throw new Error('Video must be larger than 0 bytes and no more than 500 MB.');
+  }
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-120);
+  const objectRef = storageRef(storage, `users/${uid}/videos/${Date.now()}-${safeName}`);
+  const contentType = file.type || (extension === 'mov' ? 'video/quicktime' : `video/${extension}`);
+  const task = uploadBytesResumable(objectRef, file, {
+    contentType,
+    customMetadata: { ownerUid: uid, originalName: safeName },
+  });
+  return await new Promise<string>((resolve, reject) => {
+    task.on(
+      'state_changed',
+      (snapshot) => {
+        const percent = snapshot.totalBytes > 0
+          ? Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100)
+          : 0;
+        onProgress(percent);
+      },
+      (error) => {
+        if (error.code === 'storage/unauthorized') {
+          reject(new Error('Storage permission denied. Publish the NEXORA Storage security rules, then try again.'));
+        } else if (error.code === 'storage/quota-exceeded' || error.code === 'storage/bucket-not-found') {
+          reject(new Error('NEXORA video storage is not available. Check Firebase Storage setup and billing.'));
+        } else {
+          reject(error);
+        }
+      },
+      async () => {
+        try {
+          resolve(await getDownloadURL(task.snapshot.ref));
+        } catch (error) {
+          reject(error);
+        }
+      },
+    );
+  });
+}
 export const googleAuthProvider = new GoogleAuthProvider();
 googleAuthProvider.setCustomParameters({ prompt: 'select_account' });
 

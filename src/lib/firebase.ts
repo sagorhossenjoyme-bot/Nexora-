@@ -8,7 +8,8 @@ const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleAuthProvider = new GoogleAuthProvider();
-googleAuthProvider.setCustomParameters({ prompt: 'select_account' });
+googleAuthProvider.addScope('https://www.googleapis.com/auth/youtube.readonly');
+googleAuthProvider.setCustomParameters({ prompt: 'consent select_account' });
 
 export const signInWithGoogle = () => signInWithPopup(auth, googleAuthProvider);
 export const logOut = () => signOut(auth);

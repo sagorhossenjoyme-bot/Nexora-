@@ -1,5 +1,5 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
+import { getAuth, GoogleAuthProvider, reauthenticateWithPopup, signInWithPopup, signOut } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
@@ -8,10 +8,23 @@ const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleAuthProvider = new GoogleAuthProvider();
-googleAuthProvider.addScope('https://www.googleapis.com/auth/youtube.readonly');
-googleAuthProvider.setCustomParameters({ prompt: 'consent select_account' });
+googleAuthProvider.setCustomParameters({ prompt: 'select_account' });
+
+// YouTube access is requested only after the signed-in user explicitly connects YouTube.
+const youtubeAuthProvider = new GoogleAuthProvider();
+youtubeAuthProvider.addScope('https://www.googleapis.com/auth/youtube.readonly');
+youtubeAuthProvider.setCustomParameters({ prompt: 'consent select_account' });
 
 export const signInWithGoogle = () => signInWithPopup(auth, googleAuthProvider);
+
+export async function connectYouTube() {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Sign in to NEXORA before connecting YouTube.');
+  const result = await reauthenticateWithPopup(user, youtubeAuthProvider);
+  const credential = GoogleAuthProvider.credentialFromResult(result);
+  if (!credential?.accessToken) throw new Error('Google did not return a YouTube access token.');
+  return { accessToken: credential.accessToken, email: result.user.email ?? user.email ?? '' };
+}
 export const logOut = () => signOut(auth);
 
 export function formatAuthErrorMessage(err: unknown, lang: 'en' | 'bn'): string {

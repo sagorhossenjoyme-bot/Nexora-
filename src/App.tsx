@@ -483,6 +483,9 @@ export default function App() {
     if (!firebaseUser) {
       throw new Error('Sign in with Google to publish videos permanently on NEXORA.');
     }
+    if (payload.priceBdt > 0) {
+      throw new Error('Paid video passes are not enabled until secure payment and viewer-access control are implemented.');
+    }
     const permanentStreamUrl = payload.streamUrl?.trim() || '';
     if (!/^https:\/\//i.test(permanentStreamUrl)) {
       throw new Error('A permanent HTTPS video URL is required before publishing.');

@@ -94,7 +94,7 @@ async function startServer() {
     res.json({
       status: 'ok',
       service: 'nexora-platform-v5',
-      surfaces: { public: '/', ceoPortal: '/ceo' },
+      surfaces: { public: '/', ceoPortal: '/ce' },
       databaseMode: 'firebase-firestore-active-postgres-blueprint-ready',
       timestamp: new Date().toISOString(),
     });
@@ -172,7 +172,7 @@ async function startServer() {
       const looksLikeJwt = token.split('.').length === 3;
       if (looksLikeJwt) {
         res.status(403).json({
-          error: 'Forbidden: Viewer and Creator accounts cannot access the CEO Dashboard. Sign in via /ceo with CEO credentials and 2FA.',
+          error: 'Forbidden: Viewer and Creator accounts cannot access the CEO Dashboard. Sign in via /ce with CEO credentials and 2FA.',
         });
         return;
       }

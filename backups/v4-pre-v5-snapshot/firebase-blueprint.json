@@ -1,0 +1,337 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Public-safe user role and account status record",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["viewer", "creator", "admin", "ceo"] },
+        "accountStatus": { "type": "string", "enum": ["active", "suspended", "banned"] },
+        "preferredLang": { "type": "string", "enum": ["en", "bn"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "accountStatus", "preferredLang", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document for user email and private preferences",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 254 },
+        "payoutChannel": { "type": "string", "enum": ["bkash_manual", "nagad_manual", "bank_manual", "unset"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "payoutChannel", "createdAt", "updatedAt"]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Trusted admin/CEO role assignment document",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["admin", "ceo"] },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "grantedAt"]
+    },
+    "VideoAsset": {
+      "title": "VideoAsset",
+      "description": "NEXORA.TUBE published or draft video entry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "titleBn": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "descriptionBn": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "category": { "type": "string", "enum": ["tech", "music", "education", "documentary", "business"] },
+        "thumbnailUrl": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "streamUrl": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "durationSec": { "type": "integer" },
+        "priceBdt": { "type": "number" },
+        "status": { "type": "string", "enum": ["published", "draft", "flagged"] },
+        "validViews": { "type": "integer" },
+        "flaggedViews": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "creatorUid", "creatorName", "title", "titleBn", "description", "descriptionBn",
+        "category", "thumbnailUrl", "streamUrl", "durationSec", "priceBdt", "status",
+        "validViews", "flaggedViews", "createdAt", "updatedAt"
+      ]
+    },
+    "ViewEvent": {
+      "title": "ViewEvent",
+      "description": "Playback telemetry and V2 fraud-risk review event",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "videoId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "viewerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "watchSeconds": { "type": "integer" },
+        "ipHmac": { "type": "string", "minLength": 8, "maxLength": 128 },
+        "uaHash": { "type": "string", "minLength": 8, "maxLength": 128 },
+        "riskScore": { "type": "integer" },
+        "riskReason": { "type": "string", "maxLength": 300 },
+        "fraudStatus": { "type": "string", "enum": ["clean", "flagged_review", "confirmed_fraud", "cleared"] },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "videoId", "creatorUid", "viewerUid", "watchSeconds", "ipHmac", "uaHash",
+        "riskScore", "riskReason", "fraudStatus", "reviewedBy", "createdAt", "updatedAt"
+      ]
+    },
+    "LedgerEntry": {
+      "title": "LedgerEntry",
+      "description": "Immutable creator wallet and platform fee ledger entry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "entryType": { "type": "string", "enum": ["view_allocation", "viewer_tip", "channel_pass", "payout_debit", "tax_advisory"] },
+        "grossBdt": { "type": "number" },
+        "platformFeeBdt": { "type": "number" },
+        "netCreatorBdt": { "type": "number" },
+        "currency": { "type": "string", "enum": ["BDT"] },
+        "status": { "type": "string", "enum": ["pending_settlement", "available", "paid", "held"] },
+        "referenceId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "note": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "creatorUid", "entryType", "grossBdt", "platformFeeBdt", "netCreatorBdt",
+        "currency", "status", "referenceId", "note", "createdAt"
+      ]
+    },
+    "KycProfile": {
+      "title": "KycProfile",
+      "description": "Non-sensitive creator KYC readiness metadata without raw NID or bank details",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "legalEntityType": { "type": "string", "enum": ["individual", "proprietorship", "ltd"] },
+        "businessName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "countryCode": { "type": "string", "minLength": 2, "maxLength": 4 },
+        "payoutChannel": { "type": "string", "enum": ["bkash_manual", "nagad_manual", "bank_manual"] },
+        "maskedReference": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "complianceAck": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "reviewerNote": { "type": "string", "maxLength": 300 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "creatorUid", "legalEntityType", "businessName", "countryCode",
+        "payoutChannel", "maskedReference", "complianceAck", "status",
+        "reviewerNote", "reviewedBy", "createdAt", "updatedAt"
+      ]
+    },
+    "PayoutRequest": {
+      "title": "PayoutRequest",
+      "description": "Manual-review creator payout request",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amountBdt": { "type": "number" },
+        "channel": { "type": "string", "enum": ["bkash_manual", "nagad_manual", "bank_manual"] },
+        "maskedAccountRef": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "status": { "type": "string", "enum": ["pending_review", "approved_manual_batch", "settled", "rejected"] },
+        "reviewerNote": { "type": "string", "maxLength": 300 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "creatorUid", "amountBdt", "channel", "maskedAccountRef",
+        "status", "reviewerNote", "reviewedBy", "createdAt", "updatedAt"
+      ]
+    },
+    "DomainRegistration": {
+      "title": "DomainRegistration",
+      "description": "Customer domain registration, renewal, SSL, and BTCL compliance record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "domainName": { "type": "string", "minLength": 4, "maxLength": 253 },
+        "tld": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "registrarAdapter": { "type": "string", "enum": ["resellerclub_adapter", "namecheap_adapter", "btcl_bd_manual"] },
+        "registrationMode": { "type": "string", "enum": ["sandbox_quote", "pending_registrar_provisioning", "active_sandbox"] },
+        "years": { "type": "integer" },
+        "annualPriceBdt": { "type": "number" },
+        "autoRenew": { "type": "boolean" },
+        "eppLocked": { "type": "boolean" },
+        "sslStatus": { "type": "string", "enum": ["pending_validation", "issued_sandbox", "active_acme"] },
+        "btclDocType": { "type": "string", "enum": ["not_required", "nid_ready", "trade_license_ready", "tin_ready"] },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "ownerUid", "domainName", "tld", "registrarAdapter", "registrationMode",
+        "years", "annualPriceBdt", "autoRenew", "eppLocked", "sslStatus", "btclDocType",
+        "expiresAt", "createdAt", "updatedAt"
+      ]
+    },
+    "DnsRecord": {
+      "title": "DnsRecord",
+      "description": "DNS zone record under a customer domain",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "domainId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recordType": { "type": "string", "enum": ["A", "AAAA", "CNAME", "MX", "TXT", "NS", "SRV"] },
+        "host": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "value": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "ttl": { "type": "integer" },
+        "priority": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "domainId", "ownerUid", "recordType", "host", "value", "ttl", "priority", "createdAt", "updatedAt"
+      ]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative and executive audit log",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorRole": { "type": "string", "enum": ["admin", "ceo", "creator", "viewer"] },
+        "action": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "targetType": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorUid", "actorRole", "action", "targetType", "targetId", "summary", "createdAt"]
+    },
+    "MusicRelease": {
+      "title": "MusicRelease",
+      "description": "Creator music release draft with mandatory rights confirmation",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "artistName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "titleBn": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "genre": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "rightsConfirmed": { "type": "boolean" },
+        "distributionStatus": { "type": "string", "enum": ["draft_local", "pending_partner_onboarding"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "creatorUid", "artistName", "title", "titleBn", "genre",
+        "rightsConfirmed", "distributionStatus", "createdAt", "updatedAt"
+      ]
+    },
+    "RightsReference": {
+      "title": "RightsReference",
+      "description": "Exact-file SHA-256 media fingerprint reference (review signal only, not automated Content ID)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "sha256": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "mediaType": { "type": "string", "enum": ["audio", "video"] },
+        "rightsConfirmed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "creatorUid", "title", "sha256", "mediaType", "rightsConfirmed", "createdAt"]
+    },
+    "AdPlacement": {
+      "title": "AdPlacement",
+      "description": "Google Ad Manager / VAST ad-slot readiness configuration per video",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "videoId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adFormat": { "type": "string", "enum": ["pre_roll", "mid_roll", "sponsor_card"] },
+        "gamTagConfigured": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["integration_ready", "paused"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "videoId", "creatorUid", "adFormat", "gamTagConfigured", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "User role, language, and status"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated user PII"
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Trusted admin and CEO membership"
+    },
+    "/videos/{videoId}": {
+      "schema": { "$ref": "#/entities/VideoAsset" },
+      "description": "NEXORA.TUBE video catalog"
+    },
+    "/viewEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/ViewEvent" },
+      "description": "Playback view signals and fraud-review queue"
+    },
+    "/ledgerEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/LedgerEntry" },
+      "description": "Creator wallet ledger entries"
+    },
+    "/kycProfiles/{kycId}": {
+      "schema": { "$ref": "#/entities/KycProfile" },
+      "description": "Creator KYC metadata profiles"
+    },
+    "/payoutRequests/{payoutId}": {
+      "schema": { "$ref": "#/entities/PayoutRequest" },
+      "description": "Creator manual-review payout requests"
+    },
+    "/domains/{domainId}": {
+      "schema": { "$ref": "#/entities/DomainRegistration" },
+      "description": "NEXORA DOMAIN SERVICES customer domain registrations"
+    },
+    "/domains/{domainId}/dnsRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/DnsRecord" },
+      "description": "DNS zone records under a domain"
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Platform audit logs"
+    },
+    "/musicReleases/{releaseId}": {
+      "schema": { "$ref": "#/entities/MusicRelease" },
+      "description": "Music release drafts and partner distribution readiness"
+    },
+    "/rightsReferences/{refId}": {
+      "schema": { "$ref": "#/entities/RightsReference" },
+      "description": "Exact-file SHA-256 copyright reference hashes"
+    },
+    "/adPlacements/{adId}": {
+      "schema": { "$ref": "#/entities/AdPlacement" },
+      "description": "Per-video GAM/VAST ad-slot readiness configuration"
+    }
+  }
+}

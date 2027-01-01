@@ -1,0 +1,608 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrappedFounder() {
+      return isVerifiedUser() && request.auth.token.email == 'sagorhosse' + 'njoy.me@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        isBootstrappedFounder() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isUserActive() {
+      return !exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountStatus == 'active';
+    }
+
+    function isValidUserAccount(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'accountStatus', 'preferredLang', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'accountStatus', 'preferredLang', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.role in ['viewer', 'creator', 'admin', 'ceo']
+        && data.accountStatus in ['active', 'suspended']
+        && data.preferredLang in ['en', 'bn']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'payoutChannel', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'payoutChannel', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.payoutChannel in ['bkash_manual', 'nagad_manual', 'bank_manual', 'unset']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMember(data) {
+      return data.keys().hasAll(['uid', 'role', 'grantedAt'])
+        && data.keys().hasOnly(['uid', 'role', 'grantedAt'])
+        && isValidId(data.uid)
+        && data.role in ['admin', 'ceo']
+        && data.grantedAt is timestamp;
+    }
+
+    function isValidVideoAsset(data) {
+      return data.keys().hasAll([
+        'id', 'creatorUid', 'creatorName', 'title', 'titleBn', 'description', 'descriptionBn',
+        'category', 'thumbnailUrl', 'streamUrl', 'durationSec', 'priceBdt', 'status',
+        'validViews', 'flaggedViews', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'id', 'creatorUid', 'creatorName', 'title', 'titleBn', 'description', 'descriptionBn',
+          'category', 'thumbnailUrl', 'streamUrl', 'durationSec', 'priceBdt', 'status',
+          'validViews', 'flaggedViews', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.creatorUid)
+        && data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 100
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 180
+        && data.titleBn is string && data.titleBn.size() >= 2 && data.titleBn.size() <= 180
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 2000
+        && data.descriptionBn is string && data.descriptionBn.size() >= 1 && data.descriptionBn.size() <= 2000
+        && data.category in ['tech', 'music', 'education', 'documentary', 'business']
+        && data.thumbnailUrl is string && data.thumbnailUrl.size() >= 1 && data.thumbnailUrl.size() <= 500
+        && data.streamUrl is string && data.streamUrl.size() >= 1 && data.streamUrl.size() <= 500
+        && data.durationSec is int && data.durationSec >= 1 && data.durationSec <= 43200
+        && (data.priceBdt is int || data.priceBdt is float) && data.priceBdt >= 0 && data.priceBdt <= 100000
+        && data.status in ['published', 'draft', 'flagged']
+        && data.validViews is int && data.validViews >= 0
+        && data.flaggedViews is int && data.flaggedViews >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidViewEvent(data) {
+      return data.keys().hasAll([
+        'id', 'videoId', 'creatorUid', 'viewerUid', 'watchSeconds', 'ipHmac', 'uaHash',
+        'riskScore', 'riskReason', 'fraudStatus', 'reviewedBy', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'id', 'videoId', 'creatorUid', 'viewerUid', 'watchSeconds', 'ipHmac', 'uaHash',
+          'riskScore', 'riskReason', 'fraudStatus', 'reviewedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.videoId)
+        && isValidId(data.creatorUid)
+        && isValidId(data.viewerUid)
+        && data.watchSeconds is int && data.watchSeconds >= 0 && data.watchSeconds <= 86400
+        && data.ipHmac is string && data.ipHmac.size() >= 8 && data.ipHmac.size() <= 128
+        && data.uaHash is string && data.uaHash.size() >= 8 && data.uaHash.size() <= 128
+        && data.riskScore is int && data.riskScore >= 0 && data.riskScore <= 100
+        && data.riskReason is string && data.riskReason.size() <= 300
+        && data.fraudStatus in ['clean', 'flagged_review', 'confirmed_fraud', 'cleared']
+        && data.reviewedBy is string && data.reviewedBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLedgerEntry(data) {
+      return data.keys().hasAll([
+        'id', 'creatorUid', 'entryType', 'grossBdt', 'platformFeeBdt', 'netCreatorBdt',
+        'currency', 'status', 'referenceId', 'note', 'createdAt'
+      ])
+        && data.keys().hasOnly([
+          'id', 'creatorUid', 'entryType', 'grossBdt', 'platformFeeBdt', 'netCreatorBdt',
+          'currency', 'status', 'referenceId', 'note', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.creatorUid)
+        && data.entryType in ['view_allocation', 'viewer_tip', 'channel_pass', 'payout_debit', 'tax_advisory']
+        && (data.grossBdt is int || data.grossBdt is float) && data.grossBdt >= -1000000 && data.grossBdt <= 1000000
+        && (data.platformFeeBdt is int || data.platformFeeBdt is float) && data.platformFeeBdt >= 0 && data.platformFeeBdt <= 1000000
+        && (data.netCreatorBdt is int || data.netCreatorBdt is float) && data.netCreatorBdt >= -1000000 && data.netCreatorBdt <= 1000000
+        && data.currency == 'BDT'
+        && data.status in ['pending_settlement', 'available', 'paid', 'held']
+        && data.referenceId is string && data.referenceId.size() >= 1 && data.referenceId.size() <= 128
+        && data.note is string && data.note.size() >= 1 && data.note.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    function isValidKycProfile(data) {
+      return data.keys().hasAll([
+        'id', 'creatorUid', 'legalEntityType', 'businessName', 'countryCode',
+        'payoutChannel', 'maskedReference', 'complianceAck', 'status',
+        'reviewerNote', 'reviewedBy', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'id', 'creatorUid', 'legalEntityType', 'businessName', 'countryCode',
+          'payoutChannel', 'maskedReference', 'complianceAck', 'status',
+          'reviewerNote', 'reviewedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.creatorUid)
+        && data.legalEntityType in ['individual', 'proprietorship', 'ltd']
+        && data.businessName is string && data.businessName.size() >= 2 && data.businessName.size() <= 140
+        && data.countryCode is string && data.countryCode.size() >= 2 && data.countryCode.size() <= 4
+        && data.payoutChannel in ['bkash_manual', 'nagad_manual', 'bank_manual']
+        && data.maskedReference is string && data.maskedReference.size() >= 2 && data.maskedReference.size() <= 64
+        && data.complianceAck is bool
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.reviewerNote is string && data.reviewerNote.size() <= 300
+        && data.reviewedBy is string && data.reviewedBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPayoutRequest(data) {
+      return data.keys().hasAll([
+        'id', 'creatorUid', 'amountBdt', 'channel', 'maskedAccountRef',
+        'status', 'reviewerNote', 'reviewedBy', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'id', 'creatorUid', 'amountBdt', 'channel', 'maskedAccountRef',
+          'status', 'reviewerNote', 'reviewedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.creatorUid)
+        && (data.amountBdt is int || data.amountBdt is float) && data.amountBdt >= 500 && data.amountBdt <= 500000
+        && data.channel in ['bkash_manual', 'nagad_manual', 'bank_manual']
+        && data.maskedAccountRef is string && data.maskedAccountRef.size() >= 2 && data.maskedAccountRef.size() <= 64
+        && data.status in ['pending_review', 'approved_manual_batch', 'settled', 'rejected']
+        && data.reviewerNote is string && data.reviewerNote.size() <= 300
+        && data.reviewedBy is string && data.reviewedBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDomainRegistration(data) {
+      return data.keys().hasAll([
+        'id', 'ownerUid', 'domainName', 'tld', 'registrarAdapter', 'registrationMode',
+        'years', 'annualPriceBdt', 'autoRenew', 'eppLocked', 'sslStatus', 'btclDocType',
+        'expiresAt', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'domainName', 'tld', 'registrarAdapter', 'registrationMode',
+          'years', 'annualPriceBdt', 'autoRenew', 'eppLocked', 'sslStatus', 'btclDocType',
+          'expiresAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.domainName is string && data.domainName.size() >= 4 && data.domainName.size() <= 253
+        && data.tld is string && data.tld.size() >= 2 && data.tld.size() <= 24
+        && data.registrarAdapter in ['resellerclub_adapter', 'namecheap_adapter', 'btcl_bd_manual']
+        && data.registrationMode in ['sandbox_quote', 'pending_registrar_provisioning', 'active_sandbox']
+        && data.years is int && data.years >= 1 && data.years <= 10
+        && (data.annualPriceBdt is int || data.annualPriceBdt is float) && data.annualPriceBdt >= 100 && data.annualPriceBdt <= 500000
+        && data.autoRenew is bool
+        && data.eppLocked is bool
+        && data.sslStatus in ['pending_validation', 'issued_sandbox', 'active_acme']
+        && data.btclDocType in ['not_required', 'nid_ready', 'trade_license_ready', 'tin_ready']
+        && data.expiresAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDnsRecord(data) {
+      return data.keys().hasAll([
+        'id', 'domainId', 'ownerUid', 'recordType', 'host', 'value', 'ttl', 'priority', 'createdAt', 'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'id', 'domainId', 'ownerUid', 'recordType', 'host', 'value', 'ttl', 'priority', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.domainId)
+        && isValidId(data.ownerUid)
+        && data.recordType in ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS', 'SRV']
+        && data.host is string && data.host.size() >= 1 && data.host.size() <= 128
+        && data.value is string && data.value.size() >= 1 && data.value.size() <= 512
+        && data.ttl is int && data.ttl >= 60 && data.ttl <= 86400
+        && data.priority is int && data.priority >= 0 && data.priority <= 65535
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['id', 'actorUid', 'actorRole', 'action', 'targetType', 'targetId', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['id', 'actorUid', 'actorRole', 'action', 'targetType', 'targetId', 'summary', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.actorUid)
+        && data.actorRole in ['admin', 'ceo', 'creator', 'viewer']
+        && data.action is string && data.action.size() >= 2 && data.action.size() <= 100
+        && data.targetType is string && data.targetType.size() >= 2 && data.targetType.size() <= 64
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
+        && data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 400
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidUserAccount(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().accountStatus == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().role in ['viewer', 'creator']) ||
+          (incoming().role == 'ceo' && isBootstrappedFounder())
+        );
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidUserAccount(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && existing().accountStatus == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredLang', 'role', 'updatedAt'])
+            && incoming().role in ['viewer', 'creator']
+            && incoming().accountStatus == existing().accountStatus
+          )
+        );
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(userId) && isValidId(docId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidUserPrivateInfo(incoming())
+          && incoming().uid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidUserPrivateInfo(incoming())
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['payoutChannel', 'updatedAt']);
+        allow delete: if false;
+      }
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(adminUid)
+        && isAdmin()
+        && isValidAdminMember(incoming())
+        && incoming().uid == adminUid
+        && incoming().grantedAt == request.time;
+      allow delete: if isValidId(adminUid) && isBootstrappedFounder() && adminUid != request.auth.uid;
+    }
+
+    match /videos/{videoId} {
+      allow get: if isValidId(videoId) && (
+        existing().status == 'published' ||
+        (isSignedIn() && existing().creatorUid == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if existing().status == 'published' ||
+        (isSignedIn() && existing().creatorUid == request.auth.uid) ||
+        isAdmin();
+      allow create: if isValidId(videoId)
+        && isVerifiedUser()
+        && isUserActive()
+        && isValidVideoAsset(incoming())
+        && incoming().id == videoId
+        && incoming().creatorUid == request.auth.uid
+        && incoming().validViews == 0
+        && incoming().flaggedViews == 0
+        && incoming().status in ['published', 'draft']
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(videoId)
+        && isVerifiedUser()
+        && isUserActive()
+        && isValidVideoAsset(incoming())
+        && incoming().id == existing().id
+        && incoming().creatorUid == existing().creatorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().creatorUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'titleBn', 'description', 'descriptionBn', 'category', 'priceBdt', 'status', 'updatedAt'
+            ])
+            && incoming().status in ['published', 'draft']
+          )
+        );
+      allow delete: if isValidId(videoId) && isAdmin();
+    }
+
+    match /viewEvents/{eventId} {
+      allow get: if isValidId(eventId) && (
+        (isSignedIn() && (existing().viewerUid == request.auth.uid || existing().creatorUid == request.auth.uid)) ||
+        isAdmin()
+      );
+      allow list: if isAdmin() ||
+        (isSignedIn() && existing().creatorUid == request.auth.uid);
+      allow create: if isValidId(eventId)
+        && isVerifiedUser()
+        && isUserActive()
+        && isValidViewEvent(incoming())
+        && incoming().id == eventId
+        && incoming().viewerUid == request.auth.uid
+        && incoming().reviewedBy == ''
+        && incoming().fraudStatus in ['clean', 'flagged_review']
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/videos/$(incoming().videoId));
+      allow update: if isValidId(eventId)
+        && isAdmin()
+        && isValidViewEvent(incoming())
+        && incoming().id == existing().id
+        && incoming().videoId == existing().videoId
+        && incoming().creatorUid == existing().creatorUid
+        && incoming().viewerUid == existing().viewerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().fraudStatus in ['clean', 'flagged_review']
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fraudStatus', 'reviewedBy', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /ledgerEntries/{entryId} {
+      allow get: if isValidId(entryId) && (
+        (isSignedIn() && existing().creatorUid == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if isAdmin() ||
+        (isSignedIn() && existing().creatorUid == request.auth.uid);
+      allow create: if isValidId(entryId)
+        && isVerifiedUser()
+        && isUserActive()
+        && isValidLedgerEntry(incoming())
+        && incoming().id == entryId
+        && incoming().createdAt == request.time
+        && (
+          isAdmin() ||
+          (
+            incoming().entryType in ['viewer_tip', 'channel_pass']
+            && incoming().status == 'pending_settlement'
+            && incoming().grossBdt >= 10
+            && incoming().grossBdt <= 50000
+            && incoming().platformFeeBdt >= 0
+            && incoming().netCreatorBdt >= 0
+            && incoming().netCreatorBdt <= incoming().grossBdt
+          )
+        );
+      allow update: if isValidId(entryId)
+        && isAdmin()
+        && isValidLedgerEntry(incoming())
+        && incoming().id == existing().id
+        && incoming().creatorUid == existing().creatorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'note']);
+      allow delete: if false;
+    }
+
+    match /kycProfiles/{kycId} {
+      allow get: if isValidId(kycId) && (
+        (isSignedIn() && existing().creatorUid == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if isAdmin() ||
+        (isSignedIn() && existing().creatorUid == request.auth.uid);
+      allow create: if isValidId(kycId)
+        && isVerifiedUser()
+        && isUserActive()
+        && isValidKycProfile(incoming())
+        && incoming().id == kycId
+        && incoming().creatorUid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().reviewedBy == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(kycId)
+        && isVerifiedUser()
+        && isUserActive()
+        && isValidKycProfile(incoming())
+        && incoming().id == existing().id
+        && incoming().creatorUid == existing().creatorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().creatorUid == request.auth.uid
+            && existing().status != 'approved'
+            && incoming().status == 'pending'
+            && incoming().reviewedBy == ''
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'legalEntityType', 'businessName', 'countryCode', 'payoutChannel', 'maskedReference', 'complianceAck', 'status', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /payoutRequests/{payoutId} {
+      allow get: if isValidId(payoutId) && (
+        (isSignedIn() && existing().creatorUid == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if isAdmin() ||
+        (isSignedIn() && existing().creatorUid == request.auth.uid);
+      allow create: if isValidId(payoutId)
+        && isVerifiedUser()
+        && isUserActive()
+        && isValidPayoutRequest(incoming())
+        && incoming().id == payoutId
+        && incoming().creatorUid == request.auth.uid
+        && incoming().status == 'pending_review'
+        && incoming().reviewedBy == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(payoutId)
+        && isAdmin()
+        && isValidPayoutRequest(incoming())
+        && incoming().id == existing().id
+        && incoming().creatorUid == existing().creatorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status in ['pending_review', 'approved_manual_batch']
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewerNote', 'reviewedBy', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /domains/{domainId} {
+      allow get: if isValidId(domainId) && (
+        (isSignedIn() && existing().ownerUid == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if isAdmin() ||
+        (isSignedIn() && existing().ownerUid == request.auth.uid);
+      allow create: if isValidId(domainId)
+        && isVerifiedUser()
+        && isUserActive()
+        && isValidDomainRegistration(incoming())
+        && incoming().id == domainId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().registrationMode in ['sandbox_quote', 'pending_registrar_provisioning']
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(domainId)
+        && isVerifiedUser()
+        && isUserActive()
+        && isValidDomainRegistration(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'autoRenew', 'eppLocked', 'sslStatus', 'years', 'expiresAt', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(domainId) && isAdmin();
+
+      match /dnsRecords/{recordId} {
+        allow get: if isValidId(domainId) && isValidId(recordId) && (
+          isAdmin() ||
+          (
+            isSignedIn() &&
+            exists(/databases/$(database)/documents/domains/$(domainId)) &&
+            get(/databases/$(database)/documents/domains/$(domainId)).data.ownerUid == request.auth.uid
+          )
+        );
+        allow list: if isValidId(domainId) && (
+          isAdmin() ||
+          (
+            isSignedIn() &&
+            exists(/databases/$(database)/documents/domains/$(domainId)) &&
+            get(/databases/$(database)/documents/domains/$(domainId)).data.ownerUid == request.auth.uid
+          )
+        );
+        allow create: if isValidId(domainId) && isValidId(recordId)
+          && isVerifiedUser()
+          && isUserActive()
+          && isValidDnsRecord(incoming())
+          && incoming().id == recordId
+          && incoming().domainId == domainId
+          && incoming().ownerUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/domains/$(domainId))
+          && get(/databases/$(database)/documents/domains/$(domainId)).data.ownerUid == request.auth.uid;
+        allow update: if isValidId(domainId) && isValidId(recordId)
+          && isVerifiedUser()
+          && isUserActive()
+          && isValidDnsRecord(incoming())
+          && incoming().id == existing().id
+          && incoming().domainId == existing().domainId
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (
+              exists(/databases/$(database)/documents/domains/$(domainId)) &&
+              get(/databases/$(database)/documents/domains/$(domainId)).data.ownerUid == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['recordType', 'host', 'value', 'ttl', 'priority', 'updatedAt'])
+            )
+          );
+        allow delete: if isValidId(domainId) && isValidId(recordId) && (
+          isAdmin() ||
+          (
+            isVerifiedUser() &&
+            exists(/databases/$(database)/documents/domains/$(domainId)) &&
+            get(/databases/$(database)/documents/domains/$(domainId)).data.ownerUid == request.auth.uid
+          )
+        );
+      }
+    }
+
+    match /auditLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId)
+        && isVerifiedUser()
+        && isUserActive()
+        && isValidAuditLog(incoming())
+        && incoming().id == logId
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

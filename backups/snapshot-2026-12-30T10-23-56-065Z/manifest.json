@@ -1,0 +1,13 @@
+{
+  "createdAt": "2026-12-30T10:23:56.066Z",
+  "platform": "linux",
+  "nodeVersion": "v22.24.0",
+  "filesBackedUp": [
+    "package.json",
+    ".env.example",
+    "firebase-blueprint.json",
+    "firestore.rules",
+    "security_spec.md",
+    "nexora-v3/database/001-production-schema.sql"
+  ]
+}

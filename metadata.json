@@ -1,0 +1,6 @@
+{
+  "name": "NEXORA.TUBE & NEXORA DOMAIN SERVICES",
+  "description": "Bilingual creator video platform, creator ledger and payout workflow, and domain registration, DNS, and SSL management console for Bangladesh and global teams.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

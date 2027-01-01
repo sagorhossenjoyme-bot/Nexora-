@@ -226,8 +226,9 @@ export const VideoPlatformView: React.FC<VideoPlatformViewProps> = ({
                           className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-200"
                         />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center text-slate-400">
-                          <Film className="w-8 h-8" />
+                        <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-[radial-gradient(ellipse_at_center,_#1B3458_0%,_#08152B_72%)] text-[#D9B66A]">
+                          <Film className="w-8 h-8 opacity-90" />
+                          <span className="text-[10px] font-bold tracking-[0.24em]">NEXORA</span>
                         </div>
                       )}
                     </button>

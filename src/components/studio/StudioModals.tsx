@@ -1,22 +1,12 @@
 import React, { useRef, useState } from 'react';
-import { Sparkles, Upload, X } from 'lucide-react';
+import { Upload, X } from 'lucide-react';
 import type { LocalChannelProfile } from '../../core/channel';
 import type { Lang, VideoCategory } from '../../core/types';
 import { auth, uploadVideoToStorage } from '../../lib/firebase';
 
-import heroNexoraStudio from '../../assets/images/hero_nexora_studio_1798625775276.jpg';
 import thumbAcousticSession from '../../assets/images/thumb_acoustic_session_1798625776918.jpg';
-import thumbCloudDatacenter from '../../assets/images/thumb_cloud_datacenter_1798625776462.jpg';
-import thumbCreatorDocumentary from '../../assets/images/thumb_creator_documentary_1798625776693.jpg';
-import thumbDhakaFintech from '../../assets/images/thumb_dhaka_fintech_1798625775845.jpg';
 
-const STUDIO_THUMBNAILS = [
-  { label: 'Dhaka Broadcast Studio', url: heroNexoraStudio },
-  { label: 'Dhaka Fintech Engineering', url: thumbDhakaFintech },
-  { label: 'Bengali Acoustic Session', url: thumbAcousticSession },
-  { label: 'Cloud Datacenter', url: thumbCloudDatacenter },
-  { label: 'Creator Documentary', url: thumbCreatorDocumentary },
-];
+const DEFAULT_STUDIO_THUMBNAIL = thumbAcousticSession;
 
 interface StudioUploadModalProps {
   lang: Lang;
@@ -46,18 +36,13 @@ export const StudioUploadModal: React.FC<StudioUploadModalProps> = ({
   const [dragging, setDragging] = useState(false);
   const [selectedFileName, setSelectedFileName] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [streamUrl, setStreamUrl] = useState('');
   const [uploadProgress, setUploadProgress] = useState(0);
 
   const [title, setTitle] = useState('');
-  const [titleBn, setTitleBn] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState<VideoCategory>('music');
-  const [priceBdt, setPriceBdt] = useState('0');
   const [durationSec, setDurationSec] = useState('240');
-  const [thumbnailUrl, setThumbnailUrl] = useState(STUDIO_THUMBNAILS[2].url);
 
-  const [aiBusy, setAiBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
 
@@ -75,7 +60,6 @@ export const StudioUploadModal: React.FC<StudioUploadModalProps> = ({
     setNotice(null);
     setSelectedFile(file);
     setSelectedFileName(file.name);
-    setStreamUrl('');
     if (!title.trim()) setTitle(file.name.replace(/\.[^.]+$/, '').slice(0, 100));
     const objectUrl = URL.createObjectURL(file);
     const media = document.createElement('video');
@@ -91,68 +75,32 @@ export const StudioUploadModal: React.FC<StudioUploadModalProps> = ({
     setStep('details');
   }
 
-  async function handleAiDraft() {
-    if (!title.trim()) {
-      setNotice(lang === 'bn' ? 'আগে একটি শিরোনাম লিখুন।' : 'Enter a title or topic first.');
-      return;
-    }
-    setAiBusy(true);
-    setNotice(null);
-    try {
-      const res = await fetch('/api/ai/creator-assistant', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: title, mode: 'video_ideas' }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setNotice(data.error || 'Could not generate description.');
-        return;
-      }
-      setDescription(String(data.output || ''));
-    } catch {
-      setNotice('Could not reach assistant endpoint.');
-    } finally {
-      setAiBusy(false);
-    }
-  }
-
   async function handlePublish(e: React.FormEvent) {
     e.preventDefault();
     if (title.trim().length < 2) {
       setNotice(lang === 'bn' ? 'কমপক্ষে ২ অক্ষরের শিরোনাম দিন।' : 'Enter a video title (at least 2 characters).');
       return;
     }
-    if (Number(priceBdt) > 0) {
-      setNotice(lang === 'bn'
-        ? 'Paid video pass এখনো নিরাপদ payment ও viewer-access control-এর সঙ্গে যুক্ত হয়নি। আপাতত Pass price 0 রাখুন।'
-        : 'Paid video passes are not connected to secure payments and viewer access yet. Keep the pass price at 0 for now.');
-      return;
-    }
-    const externalUrl = streamUrl.trim();
-    if (!selectedFile && (!externalUrl || !/^https:\/\//i.test(externalUrl))) {
-      setNotice(lang === 'bn' ? 'ভিডিও ফাইল আপলোড করুন অথবা একটি HTTPS ভিডিও URL দিন।' : 'Upload a video file or provide an HTTPS video URL.');
+    if (!selectedFile) {
+      setNotice(lang === 'bn' ? 'প্রথমে ভিডিও ফাইল নির্বাচন করুন।' : 'Choose a video file first.');
       return;
     }
     setPublishing(true);
     setUploadProgress(0);
     setNotice(null);
     try {
-      let permanentStreamUrl = externalUrl;
-      if (selectedFile) {
-        if (!auth.currentUser) throw new Error('Sign in with Google to upload videos permanently.');
-        setNotice(lang === 'bn' ? 'ভিডিও নিরাপদ স্টোরেজে আপলোড হচ্ছে…' : 'Uploading video to secure storage…');
-        permanentStreamUrl = await uploadVideoToStorage(selectedFile, auth.currentUser.uid, setUploadProgress);
-      }
+      if (!auth.currentUser) throw new Error('Sign in with Google to upload videos permanently.');
+      setNotice(lang === 'bn' ? 'ভিডিও নিরাপদ স্টোরেজে আপলোড হচ্ছে…' : 'Uploading video to secure storage…');
+      const permanentStreamUrl = await uploadVideoToStorage(selectedFile, auth.currentUser.uid, setUploadProgress);
       await onPublishVideo({
         title: title.trim(),
-        titleBn: titleBn.trim() || title.trim(),
+        titleBn: title.trim(),
         description: description.trim() || 'Official upload on NEXORA.TUBE.',
         descriptionBn: description.trim() || 'NEXORA.TUBE-এ প্রকাশিত ভিডিও।',
         category,
-        priceBdt: Math.max(0, Number(priceBdt) || 0),
+        priceBdt: 0,
         durationSec: Math.max(30, Number(durationSec) || 240),
-        thumbnailUrl,
+        thumbnailUrl: DEFAULT_STUDIO_THUMBNAIL,
         streamUrl: permanentStreamUrl,
       });
       onClose();
@@ -228,7 +176,7 @@ export const StudioUploadModal: React.FC<StudioUploadModalProps> = ({
             <input
               ref={fileInputRef}
               type="file"
-              accept="video/*"
+              accept="video/mp4,video/quicktime,video/webm"
               className="hidden"
               onChange={(e) => acceptFile(e.target.files?.[0])}
             />
@@ -240,13 +188,6 @@ export const StudioUploadModal: React.FC<StudioUploadModalProps> = ({
                 className="nexora-glow px-6 py-2.5 rounded-full bg-[#0F1E36] hover:bg-[#19335A] text-white text-sm font-semibold transition-colors cursor-pointer"
               >
                 {lang === 'bn' ? 'ফাইল নির্বাচন করুন' : 'Select files'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setStep('details')}
-                className="px-5 py-2.5 rounded-full bg-slate-100 hover:bg-slate-200 text-[#0F1E36] text-xs font-semibold transition-colors cursor-pointer"
-              >
-                {lang === 'bn' ? 'তথ্য দিয়ে প্রকাশ করুন' : 'Enter details manually'}
               </button>
             </div>
 
@@ -284,126 +225,36 @@ export const StudioUploadModal: React.FC<StudioUploadModalProps> = ({
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="studio-vid-title" className="block text-xs font-semibold text-slate-700 mb-1">
-                  {lang === 'bn' ? 'শিরোনাম (English)' : 'Title (required)'}
-                </label>
-                <input
-                  id="studio-vid-title"
-                  type="text"
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F1E36]"
-                />
-              </div>
-              <div>
-                <label htmlFor="studio-vid-title-bn" className="block text-xs font-semibold text-slate-700 mb-1">
-                  {lang === 'bn' ? 'শিরোনাম (বাংলা)' : 'Title (Bangla)'}
-                </label>
-                <input
-                  id="studio-vid-title-bn"
-                  type="text"
-                  value={titleBn}
-                  onChange={(e) => setTitleBn(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F1E36]"
-                />
-              </div>
+            <div>
+              <label htmlFor="studio-vid-title" className="block text-xs font-semibold text-slate-700 mb-1">
+                {lang === 'bn' ? 'ভিডিওর শিরোনাম' : 'Video title (required)'}
+              </label>
+              <input id="studio-vid-title" type="text" required value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F1E36]" />
             </div>
 
             <div className="space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <label htmlFor="studio-vid-desc" className="block text-xs font-semibold text-slate-700">
-                  {lang === 'bn' ? 'বিবরণ' : 'Description'}
-                </label>
-                <button
-                  type="button"
-                  disabled={aiBusy}
-                  onClick={() => void handleAiDraft()}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#9A7426] hover:text-[#0F1E36] cursor-pointer disabled:opacity-50"
-                >
-                  <Sparkles className="w-3 h-3" />
-                  <span>{aiBusy ? '...' : lang === 'bn' ? 'বিবরণ তৈরি করুন' : 'Suggest description'}</span>
-                </button>
-              </div>
-              <textarea
-                id="studio-vid-desc"
-                rows={3}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F1E36]"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label htmlFor="studio-vid-cat" className="block text-xs font-semibold text-slate-700 mb-1">
-                  {lang === 'bn' ? 'ক্যাটাগরি' : 'Category'}
-                </label>
-                <select
-                  id="studio-vid-cat"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value as VideoCategory)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-                >
-                  <option value="music">Music</option>
-                  <option value="tech">Engineering</option>
-                  <option value="education">Education</option>
-                  <option value="documentary">Documentary</option>
-                  <option value="business">Business</option>
-                </select>
-              </div>
-              <div>
-                <label htmlFor="studio-vid-duration" className="block text-xs font-semibold text-slate-700 mb-1">
-                  {lang === 'bn' ? 'দৈর্ঘ্য (সেকেন্ড)' : 'Duration (sec)'}
-                </label>
-                <input
-                  id="studio-vid-duration"
-                  type="number"
-                  min={30}
-                  value={durationSec}
-                  onChange={(e) => setDurationSec(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg tabular-nums"
-                />
-              </div>
-              <div>
-                <label htmlFor="studio-vid-price" className="block text-xs font-semibold text-slate-700 mb-1">
-                  {lang === 'bn' ? 'পাস মূল্য (BDT)' : 'Pass price (BDT)'}
-                </label>
-                <input
-                  id="studio-vid-price"
-                  type="number"
-                  min={0}
-                  value={priceBdt}
-                  onChange={(e) => setPriceBdt(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg tabular-nums"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="studio-vid-stream" className="block text-xs font-semibold text-slate-700 mb-1">
-                {lang === 'bn' ? 'অথবা বিদ্যমান HTTPS ভিডিও লিংক' : 'Or use an existing HTTPS video URL'}
+              <label htmlFor="studio-vid-desc" className="block text-xs font-semibold text-slate-700">
+                {lang === 'bn' ? 'বিবরণ (ঐচ্ছিক)' : 'Description (optional)'}
               </label>
-              <input
-                id="studio-vid-stream"
-                type="url"
-                placeholder="https://example.com/my-video.mp4"
-                value={streamUrl}
-                disabled={Boolean(selectedFile) || publishing}
-                onChange={(e) => setStreamUrl(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F1E36]"
-              />
-              <p className="text-[11px] text-slate-500 mt-1 leading-snug">
-                {selectedFile
-                  ? lang === 'bn'
-                    ? 'ফাইলটি NEXORA Storage-এ আপলোড হবে; আপলোড শেষ হলে সব ডিভাইসে চালানো যাবে।'
-                    : 'The selected file uploads to NEXORA Storage and becomes playable across devices after upload.'
-                  : lang === 'bn'
-                    ? 'শুধু HTTPS লিংক ব্যবহার করুন। লিংকটি স্থায়ী ও সবার জন্য চালু আছে কি না নিশ্চিত করুন।'
-                    : 'Use HTTPS only. Make sure the URL is stable and publicly playable.'}
-              </p>
+              <textarea id="studio-vid-desc" rows={3} value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F1E36]" />
+            </div>
+            <div>
+              <label htmlFor="studio-vid-cat" className="block text-xs font-semibold text-slate-700 mb-1">
+                {lang === 'bn' ? 'ক্যাটাগরি' : 'Category'}
+              </label>
+              <select id="studio-vid-cat" value={category}
+                onChange={(e) => setCategory(e.target.value as VideoCategory)}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+                <option value="music">Music</option>
+                <option value="tech">Engineering</option>
+                <option value="education">Education</option>
+                <option value="documentary">Documentary</option>
+                <option value="business">Business</option>
+              </select>
             </div>
 
             {publishing && selectedFile && (
@@ -417,24 +268,6 @@ export const StudioUploadModal: React.FC<StudioUploadModalProps> = ({
                 </div>
               </div>
             )}
-
-            <div>
-              <label htmlFor="studio-vid-thumb" className="block text-xs font-semibold text-slate-700 mb-1">
-                {lang === 'bn' ? 'থাম্বনেইল নির্বাচন' : 'Thumbnail'}
-              </label>
-              <select
-                id="studio-vid-thumb"
-                value={thumbnailUrl}
-                onChange={(e) => setThumbnailUrl(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-              >
-                {STUDIO_THUMBNAILS.map((item) => (
-                  <option key={item.label} value={item.url}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-            </div>
 
             {notice && (
               <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-2.5">{notice}</p>

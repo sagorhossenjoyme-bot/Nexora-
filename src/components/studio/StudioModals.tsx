@@ -237,7 +237,7 @@ export const StudioUploadModal: React.FC<StudioUploadModalProps> = ({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="px-6 py-2.5 rounded-full bg-[#0F1E36] hover:bg-[#19335A] text-white text-sm font-semibold transition-colors cursor-pointer"
+                className="nexora-glow px-6 py-2.5 rounded-full bg-[#0F1E36] hover:bg-[#19335A] text-white text-sm font-semibold transition-colors cursor-pointer"
               >
                 {lang === 'bn' ? 'ফাইল নির্বাচন করুন' : 'Select files'}
               </button>
@@ -451,7 +451,7 @@ export const StudioUploadModal: React.FC<StudioUploadModalProps> = ({
               <button
                 type="submit"
                 disabled={publishing}
-                className="px-5 py-2 text-xs font-semibold bg-[#0F1E36] text-white hover:bg-[#19335A] rounded-full cursor-pointer disabled:opacity-50"
+                className="nexora-glow px-5 py-2 text-xs font-semibold bg-[#0F1E36] text-white hover:bg-[#19335A] rounded-full cursor-pointer disabled:opacity-50"
               >
                 {publishing
                   ? lang === 'bn'

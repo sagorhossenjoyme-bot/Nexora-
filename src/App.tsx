@@ -1104,8 +1104,8 @@ export default function App() {
                 ? 'সাইন ইন হচ্ছে...'
                 : 'Signing in...'
               : lang === 'bn'
-                ? 'Google দিয়ে চালিয়ে যান'
-                : 'Continue with Google'}
+                ? 'Google / YouTube দিয়ে চালিয়ে যান'
+                : 'Continue with Google / YouTube'}
           </button>
           <button
             type="button"

@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Sparkles, Upload, X } from 'lucide-react';
 import type { LocalChannelProfile } from '../../core/channel';
 import type { Lang, VideoCategory } from '../../core/types';
+import { auth, uploadVideoToStorage } from '../../lib/firebase';
 
 import heroNexoraStudio from '../../assets/images/hero_nexora_studio_1798625775276.jpg';
 import thumbAcousticSession from '../../assets/images/thumb_acoustic_session_1798625776918.jpg';
@@ -44,7 +45,9 @@ export const StudioUploadModal: React.FC<StudioUploadModalProps> = ({
   const [step, setStep] = useState<'dropzone' | 'details'>('dropzone');
   const [dragging, setDragging] = useState(false);
   const [selectedFileName, setSelectedFileName] = useState('');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [streamUrl, setStreamUrl] = useState('');
+  const [uploadProgress, setUploadProgress] = useState(0);
 
   const [title, setTitle] = useState('');
   const [titleBn, setTitleBn] = useState('');
@@ -60,11 +63,31 @@ export const StudioUploadModal: React.FC<StudioUploadModalProps> = ({
 
   function acceptFile(file: File | undefined) {
     if (!file) return;
-    setSelectedFileName(file.name);
-    setStreamUrl(URL.createObjectURL(file));
-    if (!title.trim()) {
-      setTitle(file.name.replace(/\.[^.]+$/, '').slice(0, 100));
+    const extension = file.name.split('.').pop()?.toLowerCase() || '';
+    if (!['mp4', 'mov', 'webm'].includes(extension)) {
+      setNotice(lang === 'bn' ? 'MP4, MOV অথবা WebM ভিডিও নির্বাচন করুন।' : 'Choose an MP4, MOV, or WebM video.');
+      return;
     }
+    if (file.size <= 0 || file.size > 500 * 1024 * 1024) {
+      setNotice(lang === 'bn' ? 'ভিডিও ৫০০ MB-এর বেশি হতে পারবে না।' : 'Video must be no larger than 500 MB.');
+      return;
+    }
+    setNotice(null);
+    setSelectedFile(file);
+    setSelectedFileName(file.name);
+    setStreamUrl('');
+    if (!title.trim()) setTitle(file.name.replace(/\.[^.]+$/, '').slice(0, 100));
+    const objectUrl = URL.createObjectURL(file);
+    const media = document.createElement('video');
+    media.preload = 'metadata';
+    media.onloadedmetadata = () => {
+      if (Number.isFinite(media.duration) && media.duration > 0) {
+        setDurationSec(String(Math.round(media.duration)));
+      }
+      URL.revokeObjectURL(objectUrl);
+    };
+    media.onerror = () => URL.revokeObjectURL(objectUrl);
+    media.src = objectUrl;
     setStep('details');
   }
 
@@ -100,9 +123,21 @@ export const StudioUploadModal: React.FC<StudioUploadModalProps> = ({
       setNotice(lang === 'bn' ? 'কমপক্ষে ২ অক্ষরের শিরোনাম দিন।' : 'Enter a video title (at least 2 characters).');
       return;
     }
+    const externalUrl = streamUrl.trim();
+    if (!selectedFile && (!externalUrl || !/^https:\/\//i.test(externalUrl))) {
+      setNotice(lang === 'bn' ? 'ভিডিও ফাইল আপলোড করুন অথবা একটি HTTPS ভিডিও URL দিন।' : 'Upload a video file or provide an HTTPS video URL.');
+      return;
+    }
     setPublishing(true);
+    setUploadProgress(0);
     setNotice(null);
     try {
+      let permanentStreamUrl = externalUrl;
+      if (selectedFile) {
+        if (!auth.currentUser) throw new Error('Sign in with Google to upload videos permanently.');
+        setNotice(lang === 'bn' ? 'ভিডিও নিরাপদ স্টোরেজে আপলোড হচ্ছে…' : 'Uploading video to secure storage…');
+        permanentStreamUrl = await uploadVideoToStorage(selectedFile, auth.currentUser.uid, setUploadProgress);
+      }
       await onPublishVideo({
         title: title.trim(),
         titleBn: titleBn.trim() || title.trim(),
@@ -112,7 +147,7 @@ export const StudioUploadModal: React.FC<StudioUploadModalProps> = ({
         priceBdt: Math.max(0, Number(priceBdt) || 0),
         durationSec: Math.max(30, Number(durationSec) || 240),
         thumbnailUrl,
-        streamUrl: streamUrl.trim() || undefined,
+        streamUrl: permanentStreamUrl,
       });
       onClose();
     } catch (err) {
@@ -231,11 +266,12 @@ export const StudioUploadModal: React.FC<StudioUploadModalProps> = ({
           <form onSubmit={handlePublish} className="p-6 overflow-y-auto space-y-4">
             {selectedFileName && (
               <div className="text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3">
-                <span className="truncate font-medium">{selectedFileName}</span>
+                <span className="truncate font-medium">{selectedFileName} · {(selectedFile?.size || 0) / (1024 * 1024) >= 1 ? `${((selectedFile?.size || 0) / (1024 * 1024)).toFixed(1)} MB` : `${Math.round((selectedFile?.size || 0) / 1024)} KB`}</span>
                 <button
                   type="button"
-                  onClick={() => setStep('dropzone')}
-                  className="text-[#9A7426] font-semibold hover:underline shrink-0 cursor-pointer"
+                  disabled={publishing}
+                  onClick={() => { setSelectedFile(null); setSelectedFileName(''); setStep('dropzone'); }}
+                  className="text-[#9A7426] font-semibold hover:underline shrink-0 cursor-pointer disabled:opacity-50"
                 >
                   {lang === 'bn' ? 'বদলান' : 'Change'}
                 </button>
@@ -342,26 +378,39 @@ export const StudioUploadModal: React.FC<StudioUploadModalProps> = ({
 
             <div>
               <label htmlFor="studio-vid-stream" className="block text-xs font-semibold text-slate-700 mb-1">
-                {lang === 'bn' ? 'ভিডিও লিংক (HTTPS MP4 URL — স্থায়ী সংরক্ষণের জন্য)' : 'Video URL (HTTPS MP4 — permanent across devices)'}
+                {lang === 'bn' ? 'অথবা বিদ্যমান HTTPS ভিডিও লিংক' : 'Or use an existing HTTPS video URL'}
               </label>
               <input
                 id="studio-vid-stream"
                 type="url"
                 placeholder="https://example.com/my-video.mp4"
-                value={streamUrl.startsWith('blob:') ? '' : streamUrl}
+                value={streamUrl}
+                disabled={Boolean(selectedFile) || publishing}
                 onChange={(e) => setStreamUrl(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F1E36]"
               />
               <p className="text-[11px] text-slate-500 mt-1 leading-snug">
-                {streamUrl.startsWith('blob:')
+                {selectedFile
                   ? lang === 'bn'
-                    ? 'লোকাল ফাইল শুধু এই ট্যাবে প্রিভিউ হবে; স্থায়ীভাবে সব ডিভাইসে দেখাতে একটি HTTPS ভিডিও URL দিন।'
-                    : 'Local files preview only in this tab. Paste an HTTPS MP4 URL for permanent playback across devices.'
+                    ? 'ফাইলটি NEXORA Storage-এ আপলোড হবে; আপলোড শেষ হলে সব ডিভাইসে চালানো যাবে।'
+                    : 'The selected file uploads to NEXORA Storage and becomes playable across devices after upload.'
                   : lang === 'bn'
-                    ? 'ভিডিওর তথ্য ডাটাবেসে স্থায়ীভাবে জমা থাকবে — আপনি ডিলিট না করলে মুছে যাবে না।'
-                    : 'Video records stay permanently saved in the database until you delete them.'}
+                    ? 'শুধু HTTPS লিংক ব্যবহার করুন। লিংকটি স্থায়ী ও সবার জন্য চালু আছে কি না নিশ্চিত করুন।'
+                    : 'Use HTTPS only. Make sure the URL is stable and publicly playable.'}
               </p>
             </div>
+
+            {publishing && selectedFile && (
+              <div className="space-y-1.5" aria-live="polite">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600">
+                  <span>{lang === 'bn' ? 'ভিডিও আপলোড' : 'Video upload'}</span>
+                  <span>{uploadProgress}%</span>
+                </div>
+                <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                  <div className="h-full rounded-full bg-[#C89F45] transition-[width] duration-200" style={{ width: `${uploadProgress}%` }} />
+                </div>
+              </div>
+            )}
 
             <div>
               <label htmlFor="studio-vid-thumb" className="block text-xs font-semibold text-slate-700 mb-1">

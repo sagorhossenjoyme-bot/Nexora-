@@ -224,7 +224,7 @@ export const CeoPortalApp: React.FC<CeoPortalAppProps> = ({
     <div className="flex flex-col h-full bg-[#0F1E36] text-white">
       <div className="h-16 px-5 flex items-center justify-between border-b border-white/10 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-[#C89F45] text-[#0F1E36] font-extrabold text-sm flex items-center justify-center shrink-0">
+          <div className="nexora-glow w-8 h-8 rounded-lg bg-[#C89F45] text-[#0F1E36] font-extrabold text-sm flex items-center justify-center shrink-0">
             N
           </div>
           <div className="min-w-0 leading-tight">
@@ -260,7 +260,7 @@ export const CeoPortalApp: React.FC<CeoPortalAppProps> = ({
               }}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 active
-                  ? 'bg-[#C89F45] text-[#0F1E36]'
+                  ? 'nexora-glow bg-[#C89F45] text-[#0F1E36]'
                   : 'text-slate-300 hover:bg-white/10 hover:text-white'
               }`}
             >

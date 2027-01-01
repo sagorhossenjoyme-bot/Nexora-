@@ -349,14 +349,21 @@ export const VideoWatchView: React.FC<VideoWatchViewProps> = ({
             className="relative w-full h-full cursor-pointer overflow-hidden"
             onClick={() => void handleTogglePlay()}
           >
-            <img
-              src={video.thumbnailUrl}
-              alt={displayTitle}
-              referrerPolicy="no-referrer"
-              className={`w-full h-full object-cover transition-transform duration-700 ${
-                isPlaying ? 'scale-[1.03]' : 'scale-100'
-              }`}
-            />
+            {video.thumbnailUrl ? (
+              <img
+                src={video.thumbnailUrl}
+                alt={displayTitle}
+                referrerPolicy="no-referrer"
+                className={`w-full h-full object-cover transition-transform duration-700 ${
+                  isPlaying ? 'scale-[1.03]' : 'scale-100'
+                }`}
+              />
+            ) : (
+              <div className="w-full h-full flex flex-col items-center justify-center gap-3 bg-[radial-gradient(ellipse_at_center,_#1B3458_0%,_#08152B_72%)] text-[#D9B66A]">
+                <MonitorPlay className="w-12 h-12 opacity-90" />
+                <span className="text-xs font-bold tracking-[0.28em]">NEXORA</span>
+              </div>
+            )}
             <span className="absolute top-3.5 right-3.5 px-2.5 py-1 rounded-md bg-[#08152B]/75 text-slate-200 text-[11px] font-medium pointer-events-none">
               {lang === 'bn' ? 'প্রিভিউ প্লেব্যাক' : 'Preview playback'}
             </span>

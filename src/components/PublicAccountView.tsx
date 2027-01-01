@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { User } from 'firebase/auth';
+import { connectYouTube } from '../lib/firebase';
 import { CreditCard, Flag, LogIn, LogOut, ShieldCheck, UserCircle2 } from 'lucide-react';
 import type { ComplaintCategory, Lang, LedgerEntry, UserAccount } from '../core/types';
 
@@ -28,6 +29,8 @@ export const PublicAccountView: React.FC<PublicAccountViewProps> = ({
   const [details, setDetails] = useState('');
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [youtubeBusy, setYoutubeBusy] = useState(false);
+  const [youtubeConnected, setYoutubeConnected] = useState(false);
 
   const paidItems = ledgerEntries.filter(
     (entry) => entry.entryType === 'channel_pass' || entry.entryType === 'viewer_tip',
@@ -116,6 +119,25 @@ export const PublicAccountView: React.FC<PublicAccountViewProps> = ({
                   <span className="text-slate-500">{lang === 'bn' ? 'অবস্থা' : 'Status'}</span>
                   <span className="font-semibold text-emerald-700">{userAccount?.accountStatus || 'active'}</span>
                 </div>
+                <button
+                  type="button"
+                  disabled={youtubeBusy}
+                  onClick={async () => {
+                    setYoutubeBusy(true);
+                    try {
+                      const connected = await connectYouTube();
+                      setYoutubeConnected(true);
+                      setFeedback({ ok: true, text: lang === 'bn' ? `YouTube অনুমতি এই সেশনে নেওয়া হয়েছে (${connected.email})।` : `YouTube permission granted for this session (${connected.email}).` });
+                    } catch (err) {
+                      setFeedback({ ok: false, text: err instanceof Error ? err.message : 'Could not connect YouTube.' });
+                    } finally {
+                      setYoutubeBusy(false);
+                    }
+                  }}
+                  className="w-full py-2 text-xs font-semibold border border-[#E5D3A3] text-[#7A5B18] rounded-lg hover:bg-[#FDF9EE] cursor-pointer disabled:opacity-50"
+                >
+                  {youtubeBusy ? (lang === 'bn' ? 'সংযোগ হচ্ছে...' : 'Connecting...') : youtubeConnected ? (lang === 'bn' ? 'YouTube সংযুক্ত' : 'YouTube connected') : (lang === 'bn' ? 'আলাদাভাবে YouTube সংযুক্ত করুন' : 'Connect YouTube separately')}
+                </button>
                 <button
                   type="button"
                   onClick={() => void onSignOut()}

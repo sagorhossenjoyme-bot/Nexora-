@@ -123,6 +123,12 @@ export const StudioUploadModal: React.FC<StudioUploadModalProps> = ({
       setNotice(lang === 'bn' ? 'কমপক্ষে ২ অক্ষরের শিরোনাম দিন।' : 'Enter a video title (at least 2 characters).');
       return;
     }
+    if (Number(priceBdt) > 0) {
+      setNotice(lang === 'bn'
+        ? 'Paid video pass এখনো নিরাপদ payment ও viewer-access control-এর সঙ্গে যুক্ত হয়নি। আপাতত Pass price 0 রাখুন।'
+        : 'Paid video passes are not connected to secure payments and viewer access yet. Keep the pass price at 0 for now.');
+      return;
+    }
     const externalUrl = streamUrl.trim();
     if (!selectedFile && (!externalUrl || !/^https:\/\//i.test(externalUrl))) {
       setNotice(lang === 'bn' ? 'ভিডিও ফাইল আপলোড করুন অথবা একটি HTTPS ভিডিও URL দিন।' : 'Upload a video file or provide an HTTPS video URL.');

@@ -207,7 +207,7 @@ export class CeoStore {
   private settings: PlatformSettings = {
     platformName: 'NEXORA.TUBE',
     publicDomain: 'https://nexora.tube',
-    ceoPortalPath: '/ceo',
+    ceoPortalPath: '/ce',
     maintenanceMode: false,
     allowNewRegistrations: true,
     requireCeoTwoFactor: true,
@@ -230,7 +230,7 @@ export class CeoStore {
       action: 'V5_ARCHITECTURE_SEPARATED',
       targetType: 'platform',
       targetId: 'nexora_v5',
-      summary: 'Separated NEXORA.TUBE public platform (/) and private CEO Dashboard (/ceo) with mandatory 2FA TOTP gate.',
+      summary: 'Separated NEXORA.TUBE public platform (/) and private CEO Dashboard (/ce) with mandatory 2FA TOTP gate.',
       createdAt: '2026-12-30T04:00:00.000Z',
     },
   ];

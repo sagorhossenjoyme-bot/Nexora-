@@ -60,27 +60,27 @@ test('parseAppRoute separates public, channel owner studio, and private CEO surf
     publicRoute: 'account',
     normalizedPath: '/account',
   });
-  assert.deepEqual(parseAppRoute('/ceo'), {
+  assert.deepEqual(parseAppRoute('/ce'), {
     surface: 'ceo',
     ceoSection: 'overview',
-    normalizedPath: '/ceo',
+    normalizedPath: '/ce',
   });
-  assert.deepEqual(parseAppRoute('/ceo/complaints/'), {
+  assert.deepEqual(parseAppRoute('/ce/complaints/'), {
     surface: 'ceo',
     ceoSection: 'complaints',
-    normalizedPath: '/ceo/complaints',
+    normalizedPath: '/ce/complaints',
   });
-  assert.deepEqual(parseAppRoute('/ceo/unknown-subpage'), {
+  assert.deepEqual(parseAppRoute('/ce/unknown-subpage'), {
     surface: 'ceo',
     ceoSection: 'overview',
-    normalizedPath: '/ceo',
+    normalizedPath: '/ce',
   });
 });
 
 test('isCeoPath, isStudioPath, and isPublicNavRouteAllowed maintain strict surface isolation', () => {
-  assert.equal(isCeoPath('/ceo'), true);
-  assert.equal(isCeoPath('/ceo/settings'), true);
-  assert.equal(isCeoPath('/ceos'), false);
+  assert.equal(isCeoPath('/ce'), true);
+  assert.equal(isCeoPath('/ce/settings'), true);
+  assert.equal(isCeoPath('/ces'), false);
   assert.equal(isCeoPath('/music'), false);
 
   assert.equal(isStudioPath('/studio'), true);
@@ -88,7 +88,7 @@ test('isCeoPath, isStudioPath, and isPublicNavRouteAllowed maintain strict surfa
   assert.equal(isStudioPath('/creator'), true);
   assert.equal(isStudioPath('/explore'), false);
 
-  assert.equal(isPublicNavRouteAllowed('/ceo'), false);
+  assert.equal(isPublicNavRouteAllowed('/ce'), false);
   assert.equal(isPublicNavRouteAllowed('ceo'), false);
   assert.equal(isPublicNavRouteAllowed('admin'), false);
   assert.equal(isPublicNavRouteAllowed('/explore'), true);
@@ -96,7 +96,7 @@ test('isCeoPath, isStudioPath, and isPublicNavRouteAllowed maintain strict surfa
   assert.equal(getPublicPath('home'), '/');
   assert.equal(getChannelPath('@MyChannel'), '/@mychannel');
   assert.equal(getStudioPath('content'), '/studio/content');
-  assert.equal(getCeoPath('admins'), '/ceo/admins');
+  assert.equal(getCeoPath('admins'), '/ce/admins');
 });
 
 test('parseAppRoute supports /watch/:id and /shorts/:id without breaking CEO isolation', () => {

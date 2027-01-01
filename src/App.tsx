@@ -480,8 +480,15 @@ export default function App() {
     thumbnailUrl: string;
     streamUrl?: string;
   }) {
-    const uid = firebaseUser?.uid ?? localSessionUser?.uid ?? 'creator_nexora_media';
-    const creatorName = channelProfile?.name ?? userAccount?.displayName ?? 'Dhaka Media Lab';
+    if (!firebaseUser) {
+      throw new Error('Sign in with Google to publish videos permanently on NEXORA.');
+    }
+    const permanentStreamUrl = payload.streamUrl?.trim() || '';
+    if (!/^https:\/\//i.test(permanentStreamUrl)) {
+      throw new Error('A permanent HTTPS video URL is required before publishing.');
+    }
+    const uid = firebaseUser.uid;
+    const creatorName = channelProfile?.name ?? userAccount?.displayName ?? 'NEXORA Creator';
     const video: VideoAsset = {
       id: makeSafeId('vid'),
       creatorUid: uid,
@@ -494,42 +501,30 @@ export default function App() {
       priceBdt: payload.priceBdt,
       durationSec: payload.durationSec,
       thumbnailUrl: payload.thumbnailUrl,
-      streamUrl: payload.streamUrl || 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
+      streamUrl: permanentStreamUrl,
       status: 'published',
       validViews: 0,
       flaggedViews: 0,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
-    if (firebaseUser) {
-      await createVideoInFirestore({
-        id: video.id,
-        creatorUid: video.creatorUid,
-        creatorName: video.creatorName,
-        title: video.title,
-        titleBn: video.titleBn,
-        description: video.description,
-        descriptionBn: video.descriptionBn,
-        category: video.category,
-        thumbnailUrl: video.thumbnailUrl,
-        streamUrl: video.streamUrl,
-        durationSec: video.durationSec,
-        priceBdt: video.priceBdt,
-        status: 'published',
-        validViews: 0,
-        flaggedViews: 0,
-      });
-    } else {
-      // Local preview persistence so non-Google preview uploads survive browser refresh
-      try {
-        const raw = window.localStorage.getItem('nexora_local_videos_v1');
-        const existing = raw ? (JSON.parse(raw) as VideoAsset[]) : [];
-        const nextLocal = [video, ...(Array.isArray(existing) ? existing.filter((v) => v.id !== video.id) : [])];
-        window.localStorage.setItem('nexora_local_videos_v1', JSON.stringify(nextLocal));
-      } catch {
-        // Ignore storage quota errors
-      }
-    }
+    await createVideoInFirestore({
+      id: video.id,
+      creatorUid: video.creatorUid,
+      creatorName: video.creatorName,
+      title: video.title,
+      titleBn: video.titleBn,
+      description: video.description,
+      descriptionBn: video.descriptionBn,
+      category: video.category,
+      thumbnailUrl: video.thumbnailUrl,
+      streamUrl: video.streamUrl,
+      durationSec: video.durationSec,
+      priceBdt: video.priceBdt,
+      status: 'published',
+      validViews: 0,
+      flaggedViews: 0,
+    });
     setVideos((prev) => [video, ...prev.filter((v) => v.id !== video.id)]);
     appendLocalAndRemoteAudit('VIDEO_PUBLISHED', 'video', video.id, `Published "${video.title}"`);
   }

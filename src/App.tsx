@@ -1044,8 +1044,14 @@ export default function App() {
         lang={lang}
         busy={authBusy}
         error={authError}
-        onGoogleSignIn={() => void handleAuthClick()}
-        onPreviewSignIn={handleLocalPreviewSignIn}
+        onGoogleSignIn={() => {
+          if (firebaseUser || localSessionUser) navigatePath('/');
+          else void handleAuthClick();
+        }}
+        onPreviewSignIn={() => {
+          if (firebaseUser || localSessionUser) navigatePath('/');
+          else handleLocalPreviewSignIn();
+        }}
         onBack={() => navigatePath('/')}
         onToggleLang={() => setLang((prev) => (prev === 'en' ? 'bn' : 'en'))}
       />
@@ -1167,7 +1173,7 @@ export default function App() {
           rightsReferences={rightsReferences}
           onNavigatePath={navigatePath}
           onToggleLang={() => setLang((prev) => (prev === 'en' ? 'bn' : 'en'))}
-          onOpenSignIn={() => setSignInModalOpen(true)}
+          onOpenSignIn={() => navigatePath('/login')}
           onOpenCreateChannel={() => setCreateChannelOpen(true)}
           onSignOut={() => void handleAuthClick()}
           onUpdateChannelProfile={handleUpdateChannelProfile}

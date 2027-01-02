@@ -9,6 +9,7 @@ import { CopyrightRightsView } from './components/CopyrightRightsView';
 import { CreateChannelModal } from './components/CreateChannelModal';
 import { DomainServicesView } from './components/DomainServicesView';
 import { MusicServicesView } from './components/MusicServicesView';
+import { LoginPageView } from './components/LoginPageView';
 import { PublicAccountView } from './components/PublicAccountView';
 import { ShortsFeedView } from './components/ShortsFeedView';
 import { StudioApp } from './components/StudioApp';
@@ -286,6 +287,7 @@ export default function App() {
       } else {
         await signInWithGoogle();
         setSignInModalOpen(false);
+        if (pathname === '/login') navigatePath('/');
       }
     } catch (err) {
       setAuthError(formatAuthErrorMessage(err, lang));
@@ -304,6 +306,7 @@ export default function App() {
     window.localStorage.setItem('nexora_local_viewer_v1', JSON.stringify(preview));
     setSignInModalOpen(false);
     setAuthError(null);
+    if (pathname === '/login') navigatePath('/');
   }
 
   function handleChannelCreated(profile: LocalChannelProfile) {
@@ -1035,6 +1038,26 @@ export default function App() {
     URL.revokeObjectURL(url);
   }
 
+  if (pathname === '/login') {
+    return (
+      <LoginPageView
+        lang={lang}
+        busy={authBusy}
+        error={authError}
+        onGoogleSignIn={() => {
+          if (firebaseUser || localSessionUser) navigatePath('/');
+          else void handleAuthClick();
+        }}
+        onPreviewSignIn={() => {
+          if (firebaseUser || localSessionUser) navigatePath('/');
+          else handleLocalPreviewSignIn();
+        }}
+        onBack={() => navigatePath('/')}
+        onToggleLang={() => setLang((prev) => (prev === 'en' ? 'bn' : 'en'))}
+      />
+    );
+  }
+
   // 1. STRICT SURFACE ISOLATION: /ceo and /ceo/* render ONLY the standalone Website Owner / CEO Portal
   if (parsedRoute.surface === 'ceo') {
     return (
@@ -1150,7 +1173,7 @@ export default function App() {
           rightsReferences={rightsReferences}
           onNavigatePath={navigatePath}
           onToggleLang={() => setLang((prev) => (prev === 'en' ? 'bn' : 'en'))}
-          onOpenSignIn={() => setSignInModalOpen(true)}
+          onOpenSignIn={() => navigatePath('/login')}
           onOpenCreateChannel={() => setCreateChannelOpen(true)}
           onSignOut={() => void handleAuthClick()}
           onUpdateChannelProfile={handleUpdateChannelProfile}
